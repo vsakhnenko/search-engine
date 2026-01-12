@@ -1,0 +1,123 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: cfrdt-search-engine
+  namespace: distributed-search
+  labels:
+    app: cfrdt-search-engine
+    version: v1
+    component: search-cluster
+spec:
+  serviceName: cfrdt-search-engine-headless
+  replicas: 3
+  podManagementPolicy: Parallel
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: cfrdt-search-engine
+  template:
+    metadata:
+      labels:
+        app: cfrdt-search-engine
+        version: v1
+      annotations:
+        linkerd.io/inject: enabled
+        kubectl.kubernetes.io/default-container: cfrdt-search-engine
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - cfrdt-search-engine
+              topologyKey: kubernetes.io/hostname
+      containers:
+      - name: cfrdt-search-engine
+        image: vladsakhnenko/cfrdt-search-engine:latest
+        imagePullPolicy: Always
+        ports:
+        - name: grpc
+          containerPort: 50051
+          protocol: TCP
+        - name: replication
+          containerPort: 8091
+          protocol: TCP
+        - name: metrics
+          containerPort: 9090
+          protocol: TCP
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: NODE_ID
+          value: "$(POD_NAME)"
+        - name: GRPC_PORT
+          value: "50051"
+        - name: HTTP_PORT
+          value: "8091"
+        - name: DATA_DIR
+          value: "/data"
+        - name: PEERS
+          value: "cfrdt-search-engine-0.cfrdt-search-engine-headless:8091,cfrdt-search-engine-1.cfrdt-search-engine-headless:8091,cfrdt-search-engine-2.cfrdt-search-engine-headless:8091"
+        command: ["./app"]
+        args:
+          - "-id=$(POD_NAME)"
+          - "-grpc-port=50051"
+          - "-http-port=8091"
+          - "-data-dir=/data"
+          - "-peers=$(PEERS)"
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          tcpSocket:
+            port: grpc
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          tcpSocket:
+            port: grpc
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          capabilities:
+            drop:
+            - ALL
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources:
+        requests:
+          storage: 5Gi

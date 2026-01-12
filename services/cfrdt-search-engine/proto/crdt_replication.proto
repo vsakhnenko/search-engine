@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package crdt_replication;
+
+option go_package = "./";
+
+// CRDT replication service
+service CRDTReplicationService {
+  // Replicate a CRDT event to a peer
+  rpc ReplicateEvent (CRDTEvent) returns (ReplicationResponse);
+  
+  // Stream-based replication for high throughput
+  rpc ReplicateEventStream (stream CRDTEvent) returns (stream ReplicationResponse);
+}
+
+// CRDT event for replication
+message CRDTEvent {
+  string id = 1;
+  string node_id = 2;
+  int64 timestamp = 3;
+  string document_id = 4;
+  CRDTEventType event_type = 5;
+  bytes data = 6;          // Serialized document or delta
+  bool is_delta = 7;       // True if data contains delta, false if full document
+  int32 data_size = 8;     // Size in bytes for metrics
+}
+
+// Types of CRDT events
+enum CRDTEventType {
+  PUT = 0;
+  DELETE = 1;
+  UPDATE = 2;
+}
+
+// Response for replication
+message ReplicationResponse {
+  bool success = 1;
+  string message = 2;
+  string node_id = 3;
+  string event_id = 4;
+}

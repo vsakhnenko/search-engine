@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: query-engine
+  namespace: distributed-search
+  labels:
+    app: query-engine
+    component: query-gateway
+spec:
+  selector:
+    app: query-engine
+  ports:
+    - protocol: TCP
+      port: 50055
+      targetPort: 50055

@@ -1,0 +1,952 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+      {
+        "id": 1,
+        "title": "Container CPU Usage by Pod",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"distributed-search\"}[5m])) by (pod)",
+            "legendFormat": "{{pod}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+        "options": {
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom"
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percentunit"
+          }
+        }
+      },
+      {
+        "id": 2,
+        "title": "Container Memory Usage by Pod",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(container_memory_working_set_bytes{namespace=\"distributed-search\"}) by (pod)",
+            "legendFormat": "{{pod}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "bytes"
+          }
+        }
+      },
+      {
+        "id": 5,
+        "title": "Pod Restarts",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"distributed-search\"}) by (pod)",
+            "legendFormat": "{{pod}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}
+      },
+      {
+        "id": 6,
+        "title": "Disk I/O Read Rate",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(container_fs_reads_bytes_total{namespace=\"distributed-search\"}[5m])) by (pod)",
+            "legendFormat": "{{pod}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "Bps"
+          }
+        }
+      },
+      {
+        "id": 7,
+        "title": "Disk I/O Write Rate",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(container_fs_writes_bytes_total{namespace=\"distributed-search\"}[5m])) by (pod)",
+            "legendFormat": "{{pod}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "Bps"
+          }
+        }
+      },
+      {
+        "id": 9,
+        "title": "Running Pods by Service",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "count(kube_pod_status_phase{namespace=\"distributed-search\", phase=\"Running\"}) by (pod)",
+            "legendFormat": "{{pod}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 32}
+      },
+      {
+        "id": 10,
+        "title": "API Server Request Rate",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(apiserver_request_total[5m])) by (verb)",
+            "legendFormat": "{{verb}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 32}
+      },
+      {
+        "id": 18,
+        "title": "Coordinator Engine Metrics",
+        "type": "row",
+        "collapsed": false,
+        "gridPos": {"h": 1, "w": 24, "x": 0, "y": 40}
+      },
+      {
+        "id": 11,
+        "title": "HTTP Request Rate",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(http_requests_total{service=\"coordinator-engine\"}[1m])) by (endpoint, method)",
+            "legendFormat": "{{method}} {{endpoint}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 41}
+      },
+      {
+        "id": 12,
+        "title": "HTTP Request Latency (p95, p99)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{service=\"coordinator-engine\"}[5m])) by (le, endpoint))",
+            "legendFormat": "p95 {{endpoint}}",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{service=\"coordinator-engine\"}[5m])) by (le, endpoint))",
+            "legendFormat": "p99 {{endpoint}}",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 41},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s"
+          }
+        }
+      },
+      {
+        "id": 14,
+        "title": "Kafka Messages Produced",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(kafka_messages_produced_total{service=\"coordinator-engine\"}[1m])) by (topic)",
+            "legendFormat": "Produced: {{topic}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 49}
+      },
+      {
+        "id": 46,
+        "title": "Kafka Messages Consumed",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(kafka_messages_consumed_total{service=\"coordinator-engine\"}[1m])) by (topic)",
+            "legendFormat": "Consumed: {{topic}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 49}
+      },
+      {
+        "id": 15,
+        "title": "Kafka Errors",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(kafka_produce_errors_total{service=\"coordinator-engine\"}[1m])) by (topic)",
+            "legendFormat": "Produce Errors: {{topic}}",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(kafka_consume_errors_total{service=\"coordinator-engine\"}[1m])) by (topic)",
+            "legendFormat": "Consume Errors: {{topic}}",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 57}
+      },
+      {
+        "id": 16,
+        "title": "HTTP Status Codes",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(http_requests_total{service=\"coordinator-engine\"}[1m])) by (status)",
+            "legendFormat": "{{status}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 57}
+      },
+      {
+        "id": 50,
+        "title": "SAGA Transaction Metrics",
+        "type": "row",
+        "collapsed": false,
+        "gridPos": {"h": 1, "w": 24, "x": 0, "y": 65}
+      },
+      {
+        "id": 51,
+        "title": "SAGA Transaction Duration (P50, P95, P99)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, sum(rate(saga_transaction_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "P50 (median)",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(saga_transaction_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "P95",
+            "refId": "B"
+          },
+          {
+            "expr": "histogram_quantile(0.99, sum(rate(saga_transaction_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "P99",
+            "refId": "C"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 66},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "color": {
+              "mode": "palette-classic"
+            }
+          }
+        },
+        "options": {
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom"
+          },
+          "tooltip": {
+            "mode": "multi"
+          }
+        }
+      },
+      {
+        "id": 52,
+        "title": "SAGA Transaction Success Rate",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "sum(rate(saga_transactions_total{status=\"success\"}[5m])) / sum(rate(saga_transactions_total[5m])) * 100",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 6, "x": 12, "y": 66},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "decimals": 2,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"value": 0, "color": "red"},
+                {"value": 95, "color": "yellow"},
+                {"value": 99, "color": "green"}
+              ]
+            }
+          }
+        },
+        "options": {
+          "graphMode": "area",
+          "textMode": "value_and_name"
+        }
+      },
+      {
+        "id": 53,
+        "title": "SAGA Transactions per Second",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "sum(rate(saga_transactions_total[1m]))",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 6, "x": 18, "y": 66},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "ops",
+            "decimals": 2,
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"value": 0, "color": "blue"},
+                {"value": 10, "color": "green"},
+                {"value": 50, "color": "yellow"}
+              ]
+            }
+          }
+        },
+        "options": {
+          "graphMode": "area",
+          "textMode": "value_and_name"
+        }
+      },
+      {
+        "id": 54,
+        "title": "SAGA Transaction Duration by Status",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(saga_transaction_duration_seconds_sum{status=\"success\"}[5m])) / sum(rate(saga_transaction_duration_seconds_count{status=\"success\"}[5m]))",
+            "legendFormat": "Success (avg)",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(saga_transaction_duration_seconds_sum{status=\"failure\"}[5m])) / sum(rate(saga_transaction_duration_seconds_count{status=\"failure\"}[5m]))",
+            "legendFormat": "Failure (avg)",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 74},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "color": {
+              "mode": "palette-classic"
+            }
+          }
+        }
+      },
+      {
+        "id": 55,
+        "title": "SAGA Transaction Status Distribution",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(saga_transactions_total{status=\"success\"}[1m]))",
+            "legendFormat": "Success",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(saga_transactions_total{status=\"failure\"}[1m]))",
+            "legendFormat": "Failure",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 74},
+        "options": {
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom"
+          }
+        }
+      },
+      {
+        "id": 56,
+        "title": "SAGA Transaction Duration Heatmap",
+        "type": "heatmap",
+        "targets": [
+          {
+            "expr": "sum(rate(saga_transaction_duration_seconds_bucket{status=\"success\"}[5m])) by (le)",
+            "format": "heatmap",
+            "legendFormat": "{{le}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 82},
+        "options": {
+          "calculate": true,
+          "calculation": {},
+          "cellGap": 2,
+          "color": {
+            "exponent": 0.5,
+            "scheme": "Spectral",
+            "steps": 128
+          },
+          "yAxis": {
+            "unit": "s"
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "hideFrom": {
+                "tooltip": false,
+                "viz": false,
+                "legend": false
+              },
+              "scaleDistribution": {
+                "type": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": 57,
+        "title": "SAGA Stage Duration Breakdown (Crawling vs Indexing)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(saga_crawling_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "Crawling (P95)",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(saga_indexing_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "Indexing (P95)",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 90},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "color": {
+              "mode": "palette-classic"
+            }
+          }
+        },
+        "options": {
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom"
+          }
+        }
+      },
+      {
+        "id": 58,
+        "title": "Average Stage Duration (Crawling vs Indexing)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(saga_crawling_duration_seconds_sum{status=\"success\"}[5m])) / sum(rate(saga_crawling_duration_seconds_count{status=\"success\"}[5m]))",
+            "legendFormat": "Crawling (avg)",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(saga_indexing_duration_seconds_sum{status=\"success\"}[5m])) / sum(rate(saga_indexing_duration_seconds_count{status=\"success\"}[5m]))",
+            "legendFormat": "Indexing (avg)",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 90},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s"
+          }
+        }
+      },
+      {
+        "id": 59,
+        "title": "Stage Duration Percentiles - Crawling",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, sum(rate(saga_crawling_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "P50",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(saga_crawling_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "P95",
+            "refId": "B"
+          },
+          {
+            "expr": "histogram_quantile(0.99, sum(rate(saga_crawling_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "P99",
+            "refId": "C"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 98},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s"
+          }
+        }
+      },
+      {
+        "id": 60,
+        "title": "Stage Duration Percentiles - Indexing",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, sum(rate(saga_indexing_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "P50",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(saga_indexing_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "P95",
+            "refId": "B"
+          },
+          {
+            "expr": "histogram_quantile(0.99, sum(rate(saga_indexing_duration_seconds_bucket{status=\"success\"}[5m])) by (le))",
+            "legendFormat": "P99",
+            "refId": "C"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 98},
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s"
+          }
+        }
+      },
+      {
+        "id": 19,
+        "title": "Query Engine Metrics",
+        "type": "row",
+        "collapsed": false,
+        "gridPos": {"h": 1, "w": 24, "x": 0, "y": 106}
+      },
+      {
+        "id": 20,
+        "title": "gRPC Requests",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(grpc_requests_total{service=\"query-engine\"}[1m])) by (method, status)",
+            "legendFormat": "{{method}} ({{status}})",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 107}
+      },
+      {
+        "id": 21,
+        "title": "Search Query Metrics",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "rate(query_engine_search_queries_total[1m])",
+            "legendFormat": "Queries/sec",
+            "refId": "A"
+          },
+          {
+            "expr": "rate(query_engine_search_errors_total[1m])",
+            "legendFormat": "Errors/sec",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 107}
+      },
+      {
+        "id": 22,
+        "title": "Search Results Distribution",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, rate(query_engine_search_results_count_bucket[5m]))",
+            "legendFormat": "p50",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, rate(query_engine_search_results_count_bucket[5m]))",
+            "legendFormat": "p95",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 115}
+      },
+      {
+        "id": 23,
+        "title": "gRPC Latency",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(grpc_request_duration_seconds_bucket{service=\"query-engine\"}[5m])) by (le, method))",
+            "legendFormat": "p95 {{method}}",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.99, sum(rate(grpc_request_duration_seconds_bucket{service=\"query-engine\"}[5m])) by (le, method))",
+            "legendFormat": "p99 {{method}}",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 115},
+        "fieldConfig": {"defaults": {"unit": "s"}}
+      },
+      {
+        "id": 24,
+        "title": "Crawling Engine Metrics",
+        "type": "row",
+        "collapsed": false,
+        "gridPos": {"h": 1, "w": 24, "x": 0, "y": 123}
+      },
+      {
+        "id": 25,
+        "title": "Pages Crawled",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(crawling_engine_pages_crawled_total[1m])) by (status)",
+            "legendFormat": "{{status}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 140}
+      },
+      {
+        "id": 26,
+        "title": "Crawl Duration",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, rate(crawling_engine_crawl_duration_seconds_bucket[5m]))",
+            "legendFormat": "p50",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, rate(crawling_engine_crawl_duration_seconds_bucket[5m]))",
+            "legendFormat": "p95",
+            "refId": "B"
+          },
+          {
+            "expr": "histogram_quantile(0.99, rate(crawling_engine_crawl_duration_seconds_bucket[5m]))",
+            "legendFormat": "p99",
+            "refId": "C"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 140},
+        "fieldConfig": {"defaults": {"unit": "s"}}
+      },
+      {
+        "id": 27,
+        "title": "Page Size Distribution",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, rate(crawling_engine_page_size_bytes_bucket[5m]))",
+            "legendFormat": "p50",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, rate(crawling_engine_page_size_bytes_bucket[5m]))",
+            "legendFormat": "p95",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 148},
+        "fieldConfig": {"defaults": {"unit": "bytes"}}
+      },
+      {
+        "id": 29,
+        "title": "Kafka Messages Produced (Crawling)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(kafka_messages_produced_total{service=\"crawling-engine\"}[1m])) by (topic)",
+            "legendFormat": "Produced: {{topic}}",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(kafka_produce_errors_total{service=\"crawling-engine\"}[1m])) by (topic)",
+            "legendFormat": "Errors: {{topic}}",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 140}
+      },
+      {
+        "id": 47,
+        "title": "Kafka Messages Consumed (Crawling)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(kafka_messages_consumed_total{service=\"crawling-engine\"}[1m])) by (topic)",
+            "legendFormat": "Consumed: {{topic}}",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(kafka_consume_errors_total{service=\"crawling-engine\"}[1m])) by (topic)",
+            "legendFormat": "Errors: {{topic}}",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 140}
+      },
+      {
+        "id": 30,
+        "title": "Index Engine Metrics",
+        "type": "row",
+        "collapsed": false,
+        "gridPos": {"h": 1, "w": 24, "x": 0, "y": 148}
+      },
+      {
+        "id": 31,
+        "title": "Documents Indexed",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(indexing_engine_documents_indexed_total[1m])) by (status)",
+            "legendFormat": "{{status}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 165}
+      },
+      {
+        "id": 32,
+        "title": "Indexing Duration",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, rate(indexing_engine_indexing_duration_seconds_bucket[5m]))",
+            "legendFormat": "p50",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, rate(indexing_engine_indexing_duration_seconds_bucket[5m]))",
+            "legendFormat": "p95",
+            "refId": "B"
+          },
+          {
+            "expr": "histogram_quantile(0.99, rate(indexing_engine_indexing_duration_seconds_bucket[5m]))",
+            "legendFormat": "p99",
+            "refId": "C"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 165},
+        "fieldConfig": {"defaults": {"unit": "s"}}
+      },
+      {
+        "id": 33,
+        "title": "Document Size Distribution",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, rate(indexing_engine_document_size_bytes_bucket[5m]))",
+            "legendFormat": "p50",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, rate(indexing_engine_document_size_bytes_bucket[5m]))",
+            "legendFormat": "p95",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 173},
+        "fieldConfig": {"defaults": {"unit": "bytes"}}
+      },
+      {
+        "id": 42,
+        "title": "Kafka Messages Produced (Indexing)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(kafka_messages_produced_total{service=\"index-engine\"}[1m])) by (topic)",
+            "legendFormat": "Produced: {{topic}}",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(kafka_produce_errors_total{service=\"index-engine\"}[1m])) by (topic)",
+            "legendFormat": "Errors: {{topic}}",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 165}
+      },
+      {
+        "id": 48,
+        "title": "Kafka Messages Consumed (Indexing)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(kafka_messages_consumed_total{service=\"index-engine\"}[1m])) by (topic)",
+            "legendFormat": "Consumed: {{topic}}",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(kafka_consume_errors_total{service=\"index-engine\"}[1m])) by (topic)",
+            "legendFormat": "Errors: {{topic}}",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 165}
+      },
+      {
+        "id": 35,
+        "title": "CRDT Search Engine Metrics",
+        "type": "row",
+        "collapsed": false,
+        "gridPos": {"h": 1, "w": 24, "x": 0, "y": 173}
+      },
+      {
+        "id": 36,
+        "title": "Search Queries & Results",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "rate(cfrdt_search_queries_total[1m])",
+            "legendFormat": "Queries/sec",
+            "refId": "A"
+          },
+          {
+            "expr": "rate(cfrdt_search_errors_total[1m])",
+            "legendFormat": "Errors/sec",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 190}
+      },
+      {
+        "id": 38,
+        "title": "CRDT Replication",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(cfrdt_replications_sent_total[1m])) by (peer, status)",
+            "legendFormat": "Sent to {{peer}} ({{status}})",
+            "refId": "A"
+          },
+          {
+            "expr": "rate(cfrdt_replications_received_total[1m])",
+            "legendFormat": "Received",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 190}
+      },
+      {
+        "id": 39,
+        "title": "Replication Latency",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, rate(cfrdt_replication_latency_seconds_bucket[5m]))",
+            "legendFormat": "p95",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.99, rate(cfrdt_replication_latency_seconds_bucket[5m]))",
+            "legendFormat": "p99",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 198},
+        "fieldConfig": {"defaults": {"unit": "s"}}
+      },
+      {
+        "id": 45,
+        "title": "Delta Size Distribution",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, rate(cfrdt_delta_size_bytes_bucket[5m]))",
+            "legendFormat": "p50",
+            "refId": "A"
+          },
+          {
+            "expr": "histogram_quantile(0.95, rate(cfrdt_delta_size_bytes_bucket[5m]))",
+            "legendFormat": "p95",
+            "refId": "B"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 198},
+        "fieldConfig": {"defaults": {"unit": "bytes"}}
+      },
+      {
+        "id": 40,
+        "title": "Documents Indexed (CRDT)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(cfrdt_documents_indexed_total[1m])) by (status)",
+            "legendFormat": "{{status}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 190}
+      },
+      {
+        "id": 41,
+        "title": "gRPC Latency (CRDT)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(grpc_request_duration_seconds_bucket{service=\"cfrdt-search-engine\"}[5m])) by (le, method))",
+            "legendFormat": "p95 {{method}}",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 190},
+        "fieldConfig": {"defaults": {"unit": "s"}}
+      },
+      {
+        "id": 44,
+        "title": "gRPC Operations (CRDT)",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(grpc_requests_total{service=\"cfrdt-search-engine\"}[1m])) by (method, status)",
+            "legendFormat": "{{method}} ({{status}})",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 198}
+      }
+    ],
+    "schemaVersion": 38,
+    "style": "dark",
+    "tags": ["distributed-search", "performance"],
+    "templating": {
+      "list": []
+    },
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "timepicker": {},
+    "timezone": "browser",
+    "title": "Distributed Search Engine - Performance Overview",
+    "uid": "distributed-search-overview",
+    "version": 1,
+    "weekStart": ""
+  }

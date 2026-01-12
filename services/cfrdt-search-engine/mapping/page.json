@@ -1,0 +1,12 @@
+{
+  "types": {
+    "page": {
+      "properties": {
+        "*": {
+          "type": "text",
+          "store": true
+        }
+      }
+    }
+  }
+}

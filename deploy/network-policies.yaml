@@ -1,0 +1,219 @@
+---
+# Allow coordinator to communicate with query-engine and kafka
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: coordinator-engine-netpol
+  namespace: distributed-search
+spec:
+  podSelector:
+    matchLabels:
+      app: coordinator-engine
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector: {} # Allow from any pod in same namespace
+    ports:
+    - protocol: TCP
+      port: 8080
+    - protocol: TCP
+      port: 50053
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: query-engine
+    ports:
+    - protocol: TCP
+      port: 50055
+  - to:
+    - podSelector:
+        matchLabels:
+          app: kafka
+    ports:
+    - protocol: TCP
+      port: 9092
+  - to:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - protocol: UDP
+      port: 53
+---
+# Allow crawling-engine to access minio and kafka
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: crawling-engine-netpol
+  namespace: distributed-search
+spec:
+  podSelector:
+    matchLabels:
+      app: crawling-engine
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: kafka
+    ports:
+    - protocol: TCP
+      port: 9092
+  - to:
+    - podSelector:
+        matchLabels:
+          app: minio
+    ports:
+    - protocol: TCP
+      port: 9000
+  - {} # Allow external web crawling
+  - to:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - protocol: UDP
+      port: 53
+---
+# Allow index-engine to access minio, kafka, and cfrdt
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: index-engine-netpol
+  namespace: distributed-search
+spec:
+  podSelector:
+    matchLabels:
+      app: index-engine
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: kafka
+    ports:
+    - protocol: TCP
+      port: 9092
+  - to:
+    - podSelector:
+        matchLabels:
+          app: minio
+    ports:
+    - protocol: TCP
+      port: 9000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: cfrdt-search-engine
+    ports:
+    - protocol: TCP
+      port: 50051
+  - to:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - protocol: UDP
+      port: 53
+---
+# Allow query-engine to access cfrdt cluster
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: query-engine-netpol
+  namespace: distributed-search
+spec:
+  podSelector:
+    matchLabels:
+      app: query-engine
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: coordinator-engine
+    ports:
+    - protocol: TCP
+      port: 50055
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: cfrdt-search-engine
+    ports:
+    - protocol: TCP
+      port: 50051
+  - to:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - protocol: UDP
+      port: 53
+---
+# Allow CRDT nodes to replicate with each other
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cfrdt-search-engine-netpol
+  namespace: distributed-search
+spec:
+  podSelector:
+    matchLabels:
+      app: cfrdt-search-engine
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: query-engine
+    ports:
+    - protocol: TCP
+      port: 50051
+  - from:
+    - podSelector:
+        matchLabels:
+          app: index-engine
+    ports:
+    - protocol: TCP
+      port: 50051
+  - from:
+    - podSelector:
+        matchLabels:
+          app: cfrdt-search-engine
+    ports:
+    - protocol: TCP
+      port: 8091  # Replication port
+    - protocol: TCP
+      port: 50051
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: cfrdt-search-engine
+    ports:
+    - protocol: TCP
+      port: 8091  # Replication between CRDT nodes
+    - protocol: TCP
+      port: 50051
+  - to:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - protocol: UDP
+      port: 53

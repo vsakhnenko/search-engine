@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crawling-engine
+  namespace: distributed-search
+  labels:
+    app: crawling-engine
+    version: v1
+    component: crawler
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: crawling-engine
+  template:
+    metadata:
+      labels:
+        app: crawling-engine
+        version: v1
+      annotations:
+        linkerd.io/inject: enabled
+        kubectl.kubernetes.io/default-container: crawling-engine
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: crawling-engine
+        image: vladsakhnenko/crawling-engine:latest
+        imagePullPolicy: Always
+        ports:
+        - name: metrics
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: KAFKA_BROKERS
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: brokers
+        - name: START_CRAWLING_TOPIC
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: start-crawling-topic
+        - name: SUCCESS_CRAWLING_TOPIC
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: success-crawling-topic
+        - name: CONSUMER_GROUP
+          value: "crawling-service"
+        - name: MINIO_CLIENT
+          value: "minio:9000"
+        - name: MINIO_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: username
+        - name: MINIO_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: password
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          tcpSocket:
+            port: 50054
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          tcpSocket:
+            port: 50054
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          capabilities:
+            drop:
+            - ALL

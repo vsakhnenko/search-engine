@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coordinator-engine
+  namespace: distributed-search
+  labels:
+    app: coordinator-engine
+    version: v1
+    component: api-gateway
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: coordinator-engine
+  template:
+    metadata:
+      labels:
+        app: coordinator-engine
+        version: v1
+      annotations:
+        linkerd.io/inject: enabled
+        kubectl.kubernetes.io/default-container: coordinator-engine
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      serviceAccountName: default
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: coordinator-engine
+        image: vladsakhnenko/coordinator-engine:latest
+        imagePullPolicy: Always
+        ports:
+        - name: grpc
+          containerPort: 50053
+          protocol: TCP
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: KAFKA_BROKERS
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: brokers
+        - name: START_CRAWLING_TOPIC
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: start-crawling-topic
+        - name: START_INDEXING_TOPIC
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: start-indexing-topic
+        - name: STATUS_CRAWLING_TOPIC
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: status-crawling-topic
+        - name: STATUS_INDEXING_TOPIC
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: status-indexing-topic
+        - name: FILE_REMOVE_TOPIC
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: file-remove-topic
+        - name: CONSUMER_GROUP
+          value: "coordinator-service"
+        - name: SEARCH_ENGINE_ADDR
+          value: "query-engine:50055"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          tcpSocket:
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          tcpSocket:
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          capabilities:
+            drop:
+            - ALL

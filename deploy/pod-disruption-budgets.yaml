@@ -1,0 +1,55 @@
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: coordinator-engine-pdb
+  namespace: distributed-search
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: coordinator-engine
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: crawling-engine-pdb
+  namespace: distributed-search
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: crawling-engine
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: index-engine-pdb
+  namespace: distributed-search
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: index-engine
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: query-engine-pdb
+  namespace: distributed-search
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: query-engine
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cfrdt-search-engine-pdb
+  namespace: distributed-search
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: cfrdt-search-engine

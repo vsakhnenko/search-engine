@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package search;
+
+option go_package = "/";
+
+service SearchService {
+  rpc Index (IndexRequest) returns (IndexResponse);
+  rpc Search (SearchRequest) returns (SearchResponse);
+}
+
+message IndexRequest {
+  string id = 1;
+  string name = 2;
+  string url = 3;
+  string content = 4;
+  repeated string tags = 5;
+}
+
+message IndexResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message SearchRequest {
+  string query = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message SearchResponse {
+  repeated SearchResult results = 1;
+  int32 total_hits = 2;
+}
+
+message SearchResult {
+  string id = 1;
+  string name = 2;
+  string url = 3;
+  string snippet = 4;
+  repeated string tags = 5;
+}

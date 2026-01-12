@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cfrdt-search-engine-headless
+  namespace: distributed-search
+  labels:
+    app: cfrdt-search-engine
+    component: search-cluster
+spec:
+  clusterIP: None  # Headless service - no load balancing, direct pod access
+  publishNotReadyAddresses: true  # Allow StatefulSet pod discovery before ready
+  selector:
+    app: cfrdt-search-engine
+  ports:
+    - name: grpc
+      protocol: TCP
+      port: 50051
+      targetPort: grpc
+    - name: replication
+      protocol: TCP
+      port: 8091
+      targetPort: replication

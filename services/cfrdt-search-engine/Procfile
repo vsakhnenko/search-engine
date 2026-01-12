@@ -1,0 +1,4 @@
+# Procfile for goreman - runs 3 CRDT nodes for testing with gRPC replication
+node1: go run main.go -id=1 -grpc-port=8081 -http-port=8091 -peers=localhost:8092,localhost:8093 -data-dir=/tmp/crdt-node1
+node2: go run main.go -id=2 -grpc-port=8082 -http-port=8092 -peers=localhost:8091,localhost:8093 -data-dir=/tmp/crdt-node2
+node3: go run main.go -id=3 -grpc-port=8083 -http-port=8093 -peers=localhost:8091,localhost:8092 -data-dir=/tmp/crdt-node3

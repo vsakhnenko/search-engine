@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="CRDT Real Replication Latency Test">
+      <stringProp name="TestPlan.comments">Measures actual replication latency by polling until document appears on Node 2</stringProp>
+      <boolProp name="TestPlan.tearDown_on_shutdown">true</boolProp>
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="NODE1_HOST" elementType="Argument">
+            <stringProp name="Argument.name">NODE1_HOST</stringProp>
+            <stringProp name="Argument.value">localhost</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="NODE1_PORT" elementType="Argument">
+            <stringProp name="Argument.name">NODE1_PORT</stringProp>
+            <stringProp name="Argument.value">8081</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="NODE2_PORT" elementType="Argument">
+            <stringProp name="Argument.name">NODE2_PORT</stringProp>
+            <stringProp name="Argument.value">8082</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="ITERATIONS" elementType="Argument">
+            <stringProp name="Argument.name">ITERATIONS</stringProp>
+            <stringProp name="Argument.value">50</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="MAX_WAIT_MS" elementType="Argument">
+            <stringProp name="Argument.name">MAX_WAIT_MS</stringProp>
+            <stringProp name="Argument.value">5000</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="POLL_INTERVAL_MS" elementType="Argument">
+            <stringProp name="Argument.name">POLL_INTERVAL_MS</stringProp>
+            <stringProp name="Argument.value">50</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="THREADS" elementType="Argument">
+            <stringProp name="Argument.name">THREADS</stringProp>
+            <stringProp name="Argument.value">1</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </TestPlan>
+    <hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Replication Latency Test">
+        <stringProp name="ThreadGroup.num_threads">${__P(THREADS,1)}</stringProp>
+        <intProp name="ThreadGroup.ramp_time">1</intProp>
+        <longProp name="ThreadGroup.delay">0</longProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller">
+          <stringProp name="LoopController.loops">${__P(ITERATIONS,50)}</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="Index on Node 1">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="script">import java.io.*;
+
+def timestamp = System.currentTimeMillis();
+def randomId = Math.abs(new Random().nextInt(999999));
+def threadNum = ctx.getThreadNum(); // Thread number for uniqueness across parallel threads
+def docId = &quot;repl-&quot; + timestamp + &quot;-&quot; + threadNum + &quot;-&quot; + randomId;
+def uniqueMarker = &quot;UNIQUE_REPL_MARKER_&quot; + timestamp + &quot;_&quot; + threadNum + &quot;_&quot; + randomId;
+def name = &quot;Replication Test &quot; + timestamp;
+def url = &quot;http://test.local/doc/&quot; + docId;
+def content = uniqueMarker + &quot; - Real-time replication latency test document.&quot;;
+
+def writeNode = vars.get(&quot;NODE1_HOST&quot;) + &quot;:&quot; + vars.get(&quot;NODE1_PORT&quot;);
+
+// Store for polling loop
+vars.put(&quot;DOC_ID&quot;, docId);
+vars.put(&quot;UNIQUE_MARKER&quot;, uniqueMarker);
+vars.put(&quot;INDEX_TIME&quot;, String.valueOf(timestamp));
+vars.put(&quot;WRITE_NODE&quot;, writeNode);
+
+def json = '{&quot;id&quot;: &quot;' + docId + '&quot;, &quot;name&quot;: &quot;' + name + '&quot;, &quot;url&quot;: &quot;' + url + '&quot;, &quot;content&quot;: &quot;' + content + '&quot;, &quot;tags&quot;: [&quot;latency-test&quot;]}';
+def command = [&quot;grpcurl&quot;, &quot;-plaintext&quot;, &quot;-d&quot;, json, writeNode, &quot;search.SearchService/Index&quot;];
+
+SampleResult.sampleStart();
+
+try {
+    def process = command.execute();
+    def output = process.text;
+    def exitCode = process.waitFor();
+    
+    SampleResult.sampleEnd();
+    
+    if (exitCode == 0 &amp;&amp; output.contains(&quot;success&quot;)) {
+        SampleResult.setResponseCode(&quot;200&quot;);
+        SampleResult.setSuccessful(true);
+        SampleResult.setResponseMessage(&quot;Indexed: &quot; + docId);
+        SampleResult.setResponseData(output.getBytes(&quot;UTF-8&quot;));
+    } else {
+        SampleResult.setResponseCode(&quot;500&quot;);
+        SampleResult.setSuccessful(false);
+        SampleResult.setResponseMessage(&quot;Failed to index&quot;);
+        SampleResult.setResponseData(output.getBytes(&quot;UTF-8&quot;));
+    }
+} catch (Exception e) {
+    SampleResult.sampleEnd();
+    SampleResult.setResponseCode(&quot;500&quot;);
+    SampleResult.setSuccessful(false);
+    SampleResult.setResponseMessage(&quot;Error: &quot; + e.getMessage());
+}
+</stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="cacheKey">false</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="Poll Node 2 Until Found">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="script">import java.io.*;
+
+def docId = vars.get(&quot;DOC_ID&quot;);
+def uniqueMarker = vars.get(&quot;UNIQUE_MARKER&quot;);
+def indexTime = Long.parseLong(vars.get(&quot;INDEX_TIME&quot;));
+def readNode = vars.get(&quot;NODE1_HOST&quot;) + &quot;:&quot; + vars.get(&quot;NODE2_PORT&quot;);
+
+def maxWaitMs = Long.parseLong(vars.get(&quot;MAX_WAIT_MS&quot;));
+def pollIntervalMs = Long.parseLong(vars.get(&quot;POLL_INTERVAL_MS&quot;));
+
+def json = '{&quot;query&quot;: &quot;' + uniqueMarker + '&quot;, &quot;limit&quot;: 1, &quot;offset&quot;: 0}';
+def command = [&quot;grpcurl&quot;, &quot;-plaintext&quot;, &quot;-d&quot;, json, readNode, &quot;search.SearchService/Search&quot;];
+
+SampleResult.sampleStart();
+
+def found = false;
+def elapsed = 0L;
+def attempts = 0;
+def actualLatency = 0L;
+
+// Poll until found or timeout
+while (elapsed &lt; maxWaitMs) {
+    def pollStart = System.currentTimeMillis();
+    attempts++;
+    
+    try {
+        def process = command.execute();
+        def output = process.text;
+        def exitCode = process.waitFor();
+        
+        if (exitCode == 0 &amp;&amp; output.contains(docId)) {
+            // FOUND!
+            found = true;
+            actualLatency = pollStart - indexTime;
+            
+            SampleResult.sampleEnd();
+            SampleResult.setResponseCode(&quot;200&quot;);
+            SampleResult.setSuccessful(true);
+            SampleResult.setResponseMessage(&quot;Found after &quot; + actualLatency + &quot;ms (&quot; + attempts + &quot; attempts)&quot;);
+            SampleResult.setResponseData((&quot;Real Replication Latency: &quot; + actualLatency + &quot;ms\nAttempts: &quot; + attempts + &quot;\n&quot; + output).getBytes(&quot;UTF-8&quot;));
+            SampleResult.setLatency(actualLatency);
+            
+            // Store for statistics
+            vars.put(&quot;REPL_LATENCY&quot;, String.valueOf(actualLatency));
+            vars.put(&quot;POLL_ATTEMPTS&quot;, String.valueOf(attempts));
+            break;
+        }
+    } catch (Exception e) {
+        log.warn(&quot;Poll attempt &quot; + attempts + &quot; failed: &quot; + e.getMessage());
+    }
+    
+    // Wait before next poll
+    Thread.sleep(pollIntervalMs);
+    elapsed += pollIntervalMs;
+}
+
+if (!found) {
+    // Timeout - document never appeared
+    SampleResult.sampleEnd();
+    SampleResult.setResponseCode(&quot;404&quot;);
+    SampleResult.setSuccessful(false);
+    SampleResult.setResponseMessage(&quot;NOT FOUND after &quot; + maxWaitMs + &quot;ms (&quot; + attempts + &quot; attempts)&quot;);
+    SampleResult.setResponseData((&quot;Document not replicated within &quot; + maxWaitMs + &quot;ms\nAttempts: &quot; + attempts).getBytes(&quot;UTF-8&quot;));
+    
+    vars.put(&quot;REPL_LATENCY&quot;, &quot;-1&quot;);
+    vars.put(&quot;POLL_ATTEMPTS&quot;, String.valueOf(attempts));
+}
+</stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="cacheKey">false</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="Summary" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="script">import java.io.*;
+
+def docId = vars.get(&quot;DOC_ID&quot;);
+def latency = vars.get(&quot;REPL_LATENCY&quot;);
+def attempts = vars.get(&quot;POLL_ATTEMPTS&quot;);
+def pollInterval = vars.get(&quot;POLL_INTERVAL_MS&quot;);
+
+SampleResult.sampleStart();
+SampleResult.sampleEnd();
+
+def summary = &quot;&quot;&quot;
+╔══════════════════════════════════════════════════════╗
+║         REAL REPLICATION LATENCY RESULT              ║
+╠══════════════════════════════════════════════════════╣
+║ Document ID:     ${docId}
+║ 
+║ Replication:     ${latency != &quot;-1&quot; ? &quot;✓ SUCCESS&quot; : &quot;✗ TIMEOUT&quot;}
+║ Latency:         ${latency}ms
+║ Poll Attempts:   ${attempts}
+║ Poll Interval:   ${pollInterval}ms
+╚══════════════════════════════════════════════════════╝
+&quot;&quot;&quot;;
+
+def success = (latency != &quot;-1&quot;);
+
+SampleResult.setResponseCode(success ? &quot;200&quot; : &quot;408&quot;);
+SampleResult.setSuccessful(success);
+SampleResult.setResponseMessage(success ? &quot;Replicated in &quot; + latency + &quot;ms&quot; : &quot;Timeout&quot;);
+SampleResult.setResponseData(summary.getBytes(&quot;UTF-8&quot;));
+
+// Clean up for next iteration
+vars.remove(&quot;DOC_ID&quot;);
+vars.remove(&quot;UNIQUE_MARKER&quot;);
+vars.remove(&quot;INDEX_TIME&quot;);
+vars.remove(&quot;REPL_LATENCY&quot;);
+vars.remove(&quot;POLL_ATTEMPTS&quot;);
+</stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="cacheKey">false</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        
+        <ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="Inter-Test Delay" enabled="true">
+          <stringProp name="ConstantTimer.delay">100</stringProp>
+        </ConstantTimer>
+        <hashTree/>
+      </hashTree>
+      
+      <ResultCollector guiclass="SummaryReport" testclass="ResultCollector" testname="Summary Report" enabled="true">
+        <boolProp name="ResultCollector.error_logging">false</boolProp>
+        <objProp>
+          <name>saveConfig</name>
+          <value class="SampleSaveConfiguration">
+            <time>true</time>
+            <latency>true</latency>
+            <timestamp>true</timestamp>
+            <success>true</success>
+            <label>true</label>
+            <code>true</code>
+            <message>true</message>
+            <threadName>true</threadName>
+            <dataType>true</dataType>
+            <encoding>false</encoding>
+            <assertions>true</assertions>
+            <subresults>true</subresults>
+            <responseData>false</responseData>
+            <samplerData>false</samplerData>
+            <xml>false</xml>
+            <fieldNames>true</fieldNames>
+            <responseHeaders>false</responseHeaders>
+            <requestHeaders>false</requestHeaders>
+            <responseDataOnError>false</responseDataOnError>
+            <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+            <assertionsResultsToSave>0</assertionsResultsToSave>
+            <bytes>true</bytes>
+            <sentBytes>true</sentBytes>
+            <url>true</url>
+            <threadCounts>true</threadCounts>
+            <idleTime>true</idleTime>
+            <connectTime>true</connectTime>
+          </value>
+        </objProp>
+        <stringProp name="filename">results/real-latency.csv</stringProp>
+      </ResultCollector>
+      <hashTree/>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>

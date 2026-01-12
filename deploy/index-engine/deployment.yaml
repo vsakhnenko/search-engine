@@ -1,0 +1,101 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: index-engine
+  namespace: distributed-search
+  labels:
+    app: index-engine
+    version: v1
+    component: indexer
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: index-engine
+  template:
+    metadata:
+      labels:
+        app: index-engine
+        version: v1
+      annotations:
+        linkerd.io/inject: enabled
+        kubectl.kubernetes.io/default-container: index-engine
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: index-engine
+        image: vladsakhnenko/index-engine:latest
+        imagePullPolicy: Always
+        ports:
+        - name: metrics
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: KAFKA_BROKERS
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: brokers
+        - name: START_INDEXING_TOPIC
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: start-indexing-topic
+        - name: STATUS_INDEXING_TOPIC
+          valueFrom:
+            configMapKeyRef:
+              name: kafka-config
+              key: status-indexing-topic
+        - name: CONSUMER_GROUP
+          value: "index-service"
+        - name: MINIO_CLIENT
+          value: "minio:9000"
+        - name: MINIO_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: username
+        - name: MINIO_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: password
+        - name: SEARCH_ENGINE_ADDR
+          value: "cfrdt-search-engine:50051"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          tcpSocket:
+            port: 50052
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          tcpSocket:
+            port: 50052
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          capabilities:
+            drop:
+            - ALL

@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cfrdt-search-engine
+  namespace: distributed-search
+  labels:
+    app: cfrdt-search-engine
+    component: search-cluster
+spec:
+  type: ClusterIP
+  selector:
+    app: cfrdt-search-engine
+  ports:
+    - name: grpc
+      protocol: TCP
+      port: 50051
+      targetPort: grpc
+  # This service provides automatic load balancing across all CRDT nodes
+  # Kubernetes will round-robin distribute gRPC requests to all healthy pods
+  sessionAffinity: None  # No session stickiness - pure load balancing

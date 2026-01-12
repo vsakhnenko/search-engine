@@ -1,0 +1,361 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="CRDT Replication Latency Test - Simple">
+      <stringProp name="TestPlan.comments">Simple test: write to one node, wait, read from another - measures replication</stringProp>
+      <boolProp name="TestPlan.tearDown_on_shutdown">true</boolProp>
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="NODE1_HOST" elementType="Argument">
+            <stringProp name="Argument.name">NODE1_HOST</stringProp>
+            <stringProp name="Argument.value">localhost</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="NODE1_PORT" elementType="Argument">
+            <stringProp name="Argument.name">NODE1_PORT</stringProp>
+            <stringProp name="Argument.value">8081</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="NODE2_PORT" elementType="Argument">
+            <stringProp name="Argument.name">NODE2_PORT</stringProp>
+            <stringProp name="Argument.value">8082</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="NODE3_PORT" elementType="Argument">
+            <stringProp name="Argument.name">NODE3_PORT</stringProp>
+            <stringProp name="Argument.value">8083</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="ITERATIONS" elementType="Argument">
+            <stringProp name="Argument.name">ITERATIONS</stringProp>
+            <stringProp name="Argument.value">50</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="WAIT_MS" elementType="Argument">
+            <stringProp name="Argument.name">WAIT_MS</stringProp>
+            <stringProp name="Argument.value">3000</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="THREADS" elementType="Argument">
+            <stringProp name="Argument.name">THREADS</stringProp>
+            <stringProp name="Argument.value">1</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </TestPlan>
+    <hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Replication Test">
+        <stringProp name="ThreadGroup.num_threads">${__P(THREADS,1)}</stringProp>
+        <intProp name="ThreadGroup.ramp_time">1</intProp>
+        <longProp name="ThreadGroup.delay">0</longProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller">
+          <stringProp name="LoopController.loops">${__P(ITERATIONS,10)}</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="1. Index to Node 1">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="script">import java.io.*;
+
+def timestamp = System.currentTimeMillis();
+def randomId = Math.abs(new Random().nextInt(999999));
+def threadNum = ctx.getThreadNum(); // Thread number for uniqueness across parallel threads
+def docId = &quot;repl-&quot; + timestamp + &quot;-&quot; + threadNum + &quot;-&quot; + randomId;
+def uniqueMarker = &quot;UNIQUE_REPL_MARKER_&quot; + timestamp + &quot;_&quot; + threadNum + &quot;_&quot; + randomId;
+def name = &quot;Replication Test &quot; + timestamp;
+def url = &quot;http://test.local/doc/&quot; + docId;
+def content = uniqueMarker + &quot; - This is a unique replication test document with timestamp &quot; + timestamp + &quot; and ID &quot; + randomId + &quot;. The search should find this exact document by the unique marker.&quot;;
+
+// Always write to Node 1
+def writeNode = vars.get(&quot;NODE1_HOST&quot;) + &quot;:&quot; + vars.get(&quot;NODE1_PORT&quot;);
+
+// Store for later steps
+vars.put(&quot;DOC_ID&quot;, docId);
+vars.put(&quot;UNIQUE_MARKER&quot;, uniqueMarker);
+vars.put(&quot;WRITE_TIME&quot;, String.valueOf(timestamp));
+vars.put(&quot;WRITE_NODE&quot;, writeNode);
+
+def json = &apos;{&quot;id&quot;: &quot;&apos; + docId + &apos;&quot;, &quot;name&quot;: &quot;&apos; + name + &apos;&quot;, &quot;url&quot;: &quot;&apos; + url + &apos;&quot;, &quot;content&quot;: &quot;&apos; + content + &apos;&quot;, &quot;tags&quot;: [&quot;replication-test&quot;]}&apos;;
+def command = [&quot;grpcurl&quot;, &quot;-plaintext&quot;, &quot;-d&quot;, json, writeNode, &quot;search.SearchService/Index&quot;];
+
+SampleResult.sampleStart();
+
+try {
+    def process = command.execute();
+    def output = process.text;
+    def exitCode = process.waitFor();
+    
+    SampleResult.sampleEnd();
+    
+    if (exitCode == 0 &amp;&amp; output.contains(&quot;success&quot;)) {
+        SampleResult.setResponseCode(&quot;200&quot;);
+        SampleResult.setSuccessful(true);
+        SampleResult.setResponseMessage(&quot;Indexed: &quot; + docId);
+        SampleResult.setResponseData(output.getBytes(&quot;UTF-8&quot;));
+    } else {
+        SampleResult.setResponseCode(&quot;500&quot;);
+        SampleResult.setSuccessful(false);
+        SampleResult.setResponseMessage(&quot;Failed to index&quot;);
+        SampleResult.setResponseData(output.getBytes(&quot;UTF-8&quot;));
+    }
+} catch (Exception e) {
+    SampleResult.sampleEnd();
+    SampleResult.setResponseCode(&quot;500&quot;);
+    SampleResult.setSuccessful(false);
+    SampleResult.setResponseMessage(&quot;Error: &quot; + e.getMessage());
+}
+</stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="cacheKey">false</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="Wait for Replication" enabled="true">
+          <stringProp name="ConstantTimer.delay">${WAIT_MS}</stringProp>
+        </ConstantTimer>
+        <hashTree/>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="2. Search on Node 2" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="script">import java.io.*;
+
+def docId = vars.get(&quot;DOC_ID&quot;);
+def uniqueMarker = vars.get(&quot;UNIQUE_MARKER&quot;);
+def writeTime = Long.parseLong(vars.get(&quot;WRITE_TIME&quot;));
+def readNode = vars.get(&quot;NODE1_HOST&quot;) + &quot;:&quot; + vars.get(&quot;NODE2_PORT&quot;);
+
+// Search by unique marker instead of docId for better matching
+def json = &apos;{&quot;query&quot;: &quot;&apos; + uniqueMarker + &apos;&quot;, &quot;limit&quot;: 10, &quot;offset&quot;: 0}&apos;;
+def command = [&quot;grpcurl&quot;, &quot;-plaintext&quot;, &quot;-d&quot;, json, readNode, &quot;search.SearchService/Search&quot;];
+
+def searchTime = System.currentTimeMillis();
+SampleResult.sampleStart();
+
+try {
+    def process = command.execute();
+    def output = process.text;
+    def exitCode = process.waitFor();
+    
+    SampleResult.sampleEnd();
+    def replicationLatency = searchTime - writeTime;
+    
+    if (exitCode == 0 &amp;&amp; output.contains(docId)) {
+        // FOUND on Node 2!
+        vars.put(&quot;FOUND_NODE2&quot;, &quot;true&quot;);
+        vars.put(&quot;NODE2_LATENCY&quot;, String.valueOf(replicationLatency));
+        
+        SampleResult.setResponseCode(&quot;200&quot;);
+        SampleResult.setSuccessful(true);
+        SampleResult.setResponseMessage(&quot;Found on Node 2 (latency: &quot; + replicationLatency + &quot;ms)&quot;);
+        SampleResult.setResponseData((&quot;Replication to Node 2: &quot; + replicationLatency + &quot;ms\n&quot; + output).getBytes(&quot;UTF-8&quot;));
+        SampleResult.setLatency(replicationLatency);
+    } else {
+        // NOT FOUND on Node 2
+        vars.put(&quot;FOUND_NODE2&quot;, &quot;false&quot;);
+        
+        SampleResult.setResponseCode(&quot;404&quot;);
+        SampleResult.setSuccessful(false);
+        SampleResult.setResponseMessage(&quot;NOT found on Node 2 after &quot; + replicationLatency + &quot;ms&quot;);
+        SampleResult.setResponseData((&quot;Document not replicated to Node 2\n&quot; + output).getBytes(&quot;UTF-8&quot;));
+    }
+} catch (Exception e) {
+    SampleResult.sampleEnd();
+    SampleResult.setResponseCode(&quot;500&quot;);
+    SampleResult.setSuccessful(false);
+    SampleResult.setResponseMessage(&quot;Error: &quot; + e.getMessage());
+}
+</stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="cacheKey">false</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="3. Search on Node 3" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="script">import java.io.*;
+
+def docId = vars.get(&quot;DOC_ID&quot;);
+def uniqueMarker = vars.get(&quot;UNIQUE_MARKER&quot;);
+def writeTime = Long.parseLong(vars.get(&quot;WRITE_TIME&quot;));
+def readNode = vars.get(&quot;NODE1_HOST&quot;) + &quot;:&quot; + vars.get(&quot;NODE3_PORT&quot;);
+
+// Search by unique marker instead of docId for better matching
+def json = &apos;{&quot;query&quot;: &quot;&apos; + uniqueMarker + &apos;&quot;, &quot;limit&quot;: 10, &quot;offset&quot;: 0}&apos;;
+def command = [&quot;grpcurl&quot;, &quot;-plaintext&quot;, &quot;-d&quot;, json, readNode, &quot;search.SearchService/Search&quot;];
+
+def searchTime = System.currentTimeMillis();
+SampleResult.sampleStart();
+
+try {
+    def process = command.execute();
+    def output = process.text;
+    def exitCode = process.waitFor();
+    
+    SampleResult.sampleEnd();
+    def replicationLatency = searchTime - writeTime;
+    
+    if (exitCode == 0 &amp;&amp; output.contains(docId)) {
+        // FOUND on Node 3!
+        vars.put(&quot;FOUND_NODE3&quot;, &quot;true&quot;);
+        vars.put(&quot;NODE3_LATENCY&quot;, String.valueOf(replicationLatency));
+        
+        SampleResult.setResponseCode(&quot;200&quot;);
+        SampleResult.setSuccessful(true);
+        SampleResult.setResponseMessage(&quot;Found on Node 3 (latency: &quot; + replicationLatency + &quot;ms)&quot;);
+        SampleResult.setResponseData((&quot;Replication to Node 3: &quot; + replicationLatency + &quot;ms\n&quot; + output).getBytes(&quot;UTF-8&quot;));
+        SampleResult.setLatency(replicationLatency);
+    } else {
+        // NOT FOUND on Node 3
+        vars.put(&quot;FOUND_NODE3&quot;, &quot;false&quot;);
+        
+        SampleResult.setResponseCode(&quot;404&quot;);
+        SampleResult.setSuccessful(false);
+        SampleResult.setResponseMessage(&quot;NOT found on Node 3 after &quot; + replicationLatency + &quot;ms&quot;);
+        SampleResult.setResponseData((&quot;Document not replicated to Node 3\n&quot; + output).getBytes(&quot;UTF-8&quot;));
+    }
+} catch (Exception e) {
+    SampleResult.sampleEnd();
+    SampleResult.setResponseCode(&quot;500&quot;);
+    SampleResult.setSuccessful(false);
+    SampleResult.setResponseMessage(&quot;Error: &quot; + e.getMessage());
+}
+</stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="cacheKey">false</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="4. Summary" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="script">import java.io.*;
+
+def docId = vars.get(&quot;DOC_ID&quot;);
+def writeNode = vars.get(&quot;WRITE_NODE&quot;);
+def foundNode2 = vars.get(&quot;FOUND_NODE2&quot;);
+def foundNode3 = vars.get(&quot;FOUND_NODE3&quot;);
+def node2Latency = vars.get(&quot;NODE2_LATENCY&quot;) ?: &quot;N/A&quot;;
+def node3Latency = vars.get(&quot;NODE3_LATENCY&quot;) ?: &quot;N/A&quot;;
+
+SampleResult.sampleStart();
+SampleResult.sampleEnd();
+
+def summary = &quot;&quot;&quot;
+╔══════════════════════════════════════════════════════╗
+║         REPLICATION TEST RESULT                      ║
+╠══════════════════════════════════════════════════════╣
+║ Document ID:  ${docId}
+║ Write Node:   ${writeNode}
+║ 
+║ Node 2:       ${foundNode2 == &quot;true&quot; ? &quot;✓ FOUND&quot; : &quot;✗ NOT FOUND&quot;}
+║ Latency:      ${node2Latency}ms
+║ 
+║ Node 3:       ${foundNode3 == &quot;true&quot; ? &quot;✓ FOUND&quot; : &quot;✗ NOT FOUND&quot;}
+║ Latency:      ${node3Latency}ms
+╚══════════════════════════════════════════════════════╝
+&quot;&quot;&quot;;
+
+def success = (foundNode2 == &quot;true&quot; &amp;&amp; foundNode3 == &quot;true&quot;);
+
+SampleResult.setResponseCode(success ? &quot;200&quot; : &quot;206&quot;);
+SampleResult.setSuccessful(success);
+SampleResult.setResponseMessage(success ? &quot;Full replication&quot; : &quot;Partial replication&quot;);
+SampleResult.setResponseData(summary.getBytes(&quot;UTF-8&quot;));
+
+// Clean up vars for next iteration
+vars.remove(&quot;DOC_ID&quot;);
+vars.remove(&quot;WRITE_TIME&quot;);
+vars.remove(&quot;FOUND_NODE2&quot;);
+vars.remove(&quot;FOUND_NODE3&quot;);
+vars.remove(&quot;NODE2_LATENCY&quot;);
+vars.remove(&quot;NODE3_LATENCY&quot;);
+</stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="cacheKey">false</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="Inter-Test Delay" enabled="true">
+          <stringProp name="ConstantTimer.delay">1000</stringProp>
+        </ConstantTimer>
+        <hashTree/>
+      </hashTree>
+      <ResultCollector guiclass="SummaryReport" testclass="ResultCollector" testname="Summary Report" enabled="true">
+        <boolProp name="ResultCollector.error_logging">false</boolProp>
+        <objProp>
+          <name>saveConfig</name>
+          <value class="SampleSaveConfiguration">
+            <time>true</time>
+            <latency>true</latency>
+            <timestamp>true</timestamp>
+            <success>true</success>
+            <label>true</label>
+            <code>true</code>
+            <message>true</message>
+            <threadName>true</threadName>
+            <dataType>true</dataType>
+            <encoding>false</encoding>
+            <assertions>true</assertions>
+            <subresults>true</subresults>
+            <responseData>false</responseData>
+            <samplerData>false</samplerData>
+            <xml>false</xml>
+            <fieldNames>true</fieldNames>
+            <responseHeaders>false</responseHeaders>
+            <requestHeaders>false</requestHeaders>
+            <responseDataOnError>false</responseDataOnError>
+            <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+            <assertionsResultsToSave>0</assertionsResultsToSave>
+            <bytes>true</bytes>
+            <sentBytes>true</sentBytes>
+            <url>true</url>
+            <threadCounts>true</threadCounts>
+            <idleTime>true</idleTime>
+            <connectTime>true</connectTime>
+          </value>
+        </objProp>
+        <stringProp name="filename">results/replication-summary.csv</stringProp>
+      </ResultCollector>
+      <hashTree/>
+      <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="Aggregate Report" enabled="true">
+        <boolProp name="ResultCollector.error_logging">false</boolProp>
+        <objProp>
+          <name>saveConfig</name>
+          <value class="SampleSaveConfiguration">
+            <time>true</time>
+            <latency>true</latency>
+            <timestamp>true</timestamp>
+            <success>true</success>
+            <label>true</label>
+            <code>true</code>
+            <message>true</message>
+            <threadName>true</threadName>
+            <dataType>true</dataType>
+            <encoding>false</encoding>
+            <assertions>true</assertions>
+            <subresults>true</subresults>
+            <responseData>false</responseData>
+            <samplerData>false</samplerData>
+            <xml>false</xml>
+            <fieldNames>true</fieldNames>
+            <responseHeaders>false</responseHeaders>
+            <requestHeaders>false</requestHeaders>
+            <responseDataOnError>false</responseDataOnError>
+            <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+            <assertionsResultsToSave>0</assertionsResultsToSave>
+            <bytes>true</bytes>
+            <sentBytes>true</sentBytes>
+            <url>true</url>
+            <threadCounts>true</threadCounts>
+            <idleTime>true</idleTime>
+            <connectTime>true</connectTime>
+          </value>
+        </objProp>
+        <stringProp name="filename">results/replication-aggregate.csv</stringProp>
+      </ResultCollector>
+      <hashTree/>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>

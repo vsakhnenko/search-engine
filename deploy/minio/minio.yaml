@@ -1,0 +1,16 @@
+mode: standalone
+
+resources:
+  requests:
+    memory: 512Mi
+    cpu: 250m
+
+persistence:
+  enabled: true
+  size: 10Gi
+
+rootUser: minio
+rootPassword: minio123
+
+service:
+  type: ClusterIP
